@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from adapters import GameAdapter, build_adapters
+from adapters.seven_days import SEVEN_DAYS_EVENTS
 from core import APP_VERSION, EventBus, load_or_init_config, save_user_config
 from core.autostart import is_autostart_enabled, set_autostart_enabled
 from core.mod_installer import get_7d2d_mod_status, install_7d2d_mod
@@ -217,6 +218,15 @@ class LightSyncHub:
                     "github_repo": str(self.cfg.get("github_repo", "")),
                     "simulator_forced": self.force_simulator,
                 },
+                "event_toggles": [
+                    {
+                        "id": ev["id"],
+                        "label": ev["label"],
+                        "enabled": bool(self.cfg.get("event_toggles", {}).get(ev["id"], True)),
+                    }
+                    for adapter in self.all_adapters
+                    for ev in adapter.get_events()
+                ],
                 "update_status": self._last_update_check,
             }
 
@@ -268,6 +278,50 @@ class LightSyncHub:
                 self.reload_outputs()
             return {"ok": True, "govee_lan": govee_list}
 
+        if path == "/api/setup/feit_save":
+            action = str(payload.get("action", "upsert"))
+            outputs_cfg = self.cfg.setdefault("outputs", {})
+            feit_list: list[dict[str, Any]] = list(outputs_cfg.get("feit_bulbs") or self.cfg.get("feit_bulbs") or [])
+
+            if action == "upsert":
+                dev = payload.get("device") or {}
+                dev_id = str(dev.get("id", "")).strip()
+                local_key = str(dev.get("local_key", "")).strip()
+                if not dev_id or not local_key:
+                    return {"ok": False, "error": "Device ID and Local Key are required."}
+                entry = {
+                    "name": str(dev.get("name") or "Feit Bulb").strip(),
+                    "id": dev_id,
+                    "ip": str(dev.get("ip") or "Auto").strip() or "Auto",
+                    "local_key": local_key,
+                    "version": float(dev.get("version") or 3.3),
+                    "enabled": bool(dev.get("enabled", True)),
+                }
+                replaced = False
+                for i, existing in enumerate(feit_list):
+                    if existing.get("id") == dev_id:
+                        feit_list[i] = entry
+                        replaced = True
+                        break
+                if not replaced:
+                    feit_list.append(entry)
+            elif action == "remove":
+                name_or_id = str(payload.get("id") or payload.get("name") or "")
+                feit_list = [b for b in feit_list if b.get("id") != name_or_id and b.get("name") != name_or_id]
+            elif action == "toggle":
+                name_or_id = str(payload.get("id") or payload.get("name") or "")
+                enabled = bool(payload.get("enabled", True))
+                for b in feit_list:
+                    if b.get("id") == name_or_id or b.get("name") == name_or_id:
+                        b["enabled"] = enabled
+
+            outputs_cfg["feit_bulbs"] = feit_list
+            self.cfg["feit_bulbs"] = feit_list
+            save_user_config(self.cfg, self.config_path)
+            if not self.force_simulator:
+                self.reload_outputs()
+            return {"ok": True}
+
         if path == "/api/setup/install_mod":
             return install_7d2d_mod(payload.get("game_dir") or None)
 
@@ -287,6 +341,13 @@ class LightSyncHub:
                         acfg["enabled"] = bool(t["enabled"])
                     if "priority" in t:
                         acfg["priority"] = int(t["priority"])
+            if "event_toggle" in payload and isinstance(payload["event_toggle"], dict):
+                et = payload["event_toggle"]
+                eid = str(et.get("id", "")).strip()
+                if eid:
+                    self.cfg.setdefault("event_toggles", {})[eid] = bool(et.get("enabled", True))
+                    save_user_config(self.cfg, self.config_path)
+                    return {"ok": True, "id": eid, "enabled": bool(et.get("enabled", True))}
             save_user_config(self.cfg, self.config_path)
             return {"ok": True, "restart_note": "Adapter enable/priority changes apply after restart."}
 

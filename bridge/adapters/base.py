@@ -32,6 +32,10 @@ class GameAdapter:
         """Return dashboard test scenarios: [{id, label, danger, payload}, ...]."""
         return []
 
+    def get_events(self) -> list[dict[str, str]]:
+        """Return toggleable event catalog: [{id, label}, ...]."""
+        return []
+
     def status(self) -> dict[str, Any]:
         return {
             "game": self.game_id,

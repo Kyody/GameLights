@@ -58,7 +58,7 @@ def default_config() -> dict[str, Any]:
         "min_color_delta": 8,
         "smoothing_speed": 4.2,
         "max_brightness": 100,
-        "min_brightness": 8,
+        "min_brightness": 35,
         "stale_timeout_s": 10.0,
         "github_repo": DEFAULT_GITHUB_REPO,
         "outputs": {

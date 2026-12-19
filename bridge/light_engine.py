@@ -317,9 +317,9 @@ class LightEngine:
     @staticmethod
     def _time_brightness(time_hours: float) -> float:
         if 7.0 <= time_hours < 18.5:
-            return 0.78
+            return 1.0
         if 18.5 <= time_hours < 22.0:
-            return _lerp(0.78, 0.24, (time_hours - 18.5) / 3.5)
+            return _lerp(1.0, 0.30, (time_hours - 18.5) / 3.5)
         if 4.0 <= time_hours < 7.0:
-            return _lerp(0.24, 0.78, (time_hours - 4.0) / 3.0)
-        return 0.22
+            return _lerp(0.30, 1.0, (time_hours - 4.0) / 3.0)
+        return 0.28

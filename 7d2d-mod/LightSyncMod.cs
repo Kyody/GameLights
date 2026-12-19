@@ -150,6 +150,11 @@ namespace LightSyncMod
                 bool bleeding = false;
                 bool stunned = false;
                 bool onFire = false;
+                bool injury = false;
+                bool healing = false;
+                bool freezing = false;
+                bool overheating = false;
+                bool encumbered = false;
                 try
                 {
                     if (player.Buffs != null)
@@ -159,12 +164,27 @@ namespace LightSyncMod
                                   player.Buffs.HasBuff("buffInjuryStunned02") ||
                                   player.Buffs.HasBuff("buffInjuryStunned03");
                         onFire = player.Buffs.HasBuff("buffIsOnFire");
+                        injury = player.Buffs.HasBuff("buffLegBroken") ||
+                                 player.Buffs.HasBuff("buffLegSprained") ||
+                                 player.Buffs.HasBuff("buffInjuryConcussion") ||
+                                 player.Buffs.HasBuff("buffArmBroken") ||
+                                 player.Buffs.HasBuff("buffArmSprained");
+                        healing = player.Buffs.HasBuff("buffHealHealth") ||
+                                  player.Buffs.HasBuff("buffHealBandage") ||
+                                  player.Buffs.HasBuff("buffDrugPainkillers");
+                        freezing = player.Buffs.HasBuff("buffWeatherFreezing");
+                        overheating = player.Buffs.HasBuff("buffWeatherHot");
+                        encumbered = player.Buffs.HasBuff("buffEncumberedInv");
 
                         var inf = player.Buffs.GetBuff("buffInfectionMain");
                         if (inf != null)
                         {
-                            infected = true;
-                            infectionPct = Mathf.Clamp01(player.Buffs.GetCustomVar("$buffInfectionMain") / 100f);
+                            float infVal = Mathf.Clamp01(player.Buffs.GetCustomVar("$buffInfectionMain") / 100f);
+                            if (infVal > 0.001f)
+                            {
+                                infected = true;
+                                infectionPct = infVal;
+                            }
                         }
                         if (!infected && player.Buffs.HasBuff("buffInfectionCatch"))
                         {
@@ -175,11 +195,15 @@ namespace LightSyncMod
                 }
                 catch { }
 
-                // Nearby zombies / aggro
+                // Nearby zombies / aggro / special enemies / supply drops
                 int zombiesNearby = 0;
                 int zombiesAlerted = 0;
                 int zombiesTargeted = 0;
                 float closestZombieDist = -1f;
+                bool screamerNearby = false;
+                bool radiatedNearby = false;
+                bool feralNearby = false;
+                bool supplyDrop = false;
                 try
                 {
                     Vector3 pPos = player.position;
@@ -187,7 +211,13 @@ namespace LightSyncMod
                     var list = world.Entities.list;
                     for (int i = 0; i < list.Count; i++)
                     {
-                        var e = list[i] as EntityEnemy;
+                        var ent = list[i];
+                        if (ent is EntitySupplyPlane || ent is EntitySupplyCrate)
+                        {
+                            supplyDrop = true;
+                            continue;
+                        }
+                        var e = ent as EntityEnemy;
                         if (e == null || e.IsDead())
                             continue;
 
@@ -199,6 +229,14 @@ namespace LightSyncMod
                         float dist = Mathf.Sqrt(distSq);
                         if (closestZombieDist < 0f || dist < closestZombieDist)
                             closestZombieDist = dist;
+
+                        string eName = e.EntityName != null ? e.EntityName.ToLowerInvariant() : "";
+                        if (eName.Contains("screamer"))
+                            screamerNearby = true;
+                        if (eName.Contains("radiated"))
+                            radiatedNearby = true;
+                        if (eName.Contains("feral"))
+                            feralNearby = true;
 
                         if (e.GetAttackTarget() == player)
                         {
@@ -217,15 +255,23 @@ namespace LightSyncMod
                 _lastTargetedCount = zombiesTargeted;
 
                 float staminaPct = 1f;
+                float foodPct = 1f;
+                float waterPct = 1f;
+                bool inVehicle = false;
+                bool crouching = false;
                 try
                 {
                     staminaPct = Mathf.Clamp01(player.Stamina / Mathf.Max(1f, player.Stats.Stamina.Max));
+                    foodPct = Mathf.Clamp01(player.Stats.Food.Value / Mathf.Max(1f, player.Stats.Food.Max));
+                    waterPct = Mathf.Clamp01(player.Stats.Water.Value / Mathf.Max(1f, player.Stats.Water.Max));
+                    inVehicle = player.AttachedToEntity != null;
+                    crouching = player.Crouching;
                 }
                 catch { }
 
                 float healthPct = Mathf.Clamp01((float)health / maxHealth);
 
-                var sb = new StringBuilder(512);
+                var sb = new StringBuilder(768);
                 sb.Append('{');
                 sb.Append("\"seq\":").Append(++_seq);
                 sb.Append(",\"in_game\":true");
@@ -241,6 +287,8 @@ namespace LightSyncMod
                 sb.Append(",\"max_health\":").Append(maxHealth);
                 sb.Append(",\"health_pct\":").Append(F(healthPct));
                 sb.Append(",\"stamina_pct\":").Append(F(staminaPct));
+                sb.Append(",\"food_pct\":").Append(F(foodPct));
+                sb.Append(",\"water_pct\":").Append(F(waterPct));
                 sb.Append(",\"is_dead\":").Append(isDead ? "true" : "false");
                 sb.Append(",\"took_damage\":").Append(tookDamage ? "true" : "false");
                 sb.Append(",\"damage_amount\":").Append(damageAmount);
@@ -249,6 +297,17 @@ namespace LightSyncMod
                 sb.Append(",\"bleeding\":").Append(bleeding ? "true" : "false");
                 sb.Append(",\"stunned\":").Append(stunned ? "true" : "false");
                 sb.Append(",\"on_fire\":").Append(onFire ? "true" : "false");
+                sb.Append(",\"injury\":").Append(injury ? "true" : "false");
+                sb.Append(",\"healing\":").Append(healing ? "true" : "false");
+                sb.Append(",\"freezing\":").Append(freezing ? "true" : "false");
+                sb.Append(",\"overheating\":").Append(overheating ? "true" : "false");
+                sb.Append(",\"encumbered\":").Append(encumbered ? "true" : "false");
+                sb.Append(",\"screamer_nearby\":").Append(screamerNearby ? "true" : "false");
+                sb.Append(",\"radiated_nearby\":").Append(radiatedNearby ? "true" : "false");
+                sb.Append(",\"feral_nearby\":").Append(feralNearby ? "true" : "false");
+                sb.Append(",\"supply_drop\":").Append(supplyDrop ? "true" : "false");
+                sb.Append(",\"in_vehicle\":").Append(inVehicle ? "true" : "false");
+                sb.Append(",\"crouching\":").Append(crouching ? "true" : "false");
                 sb.Append(",\"biome\":\"").Append(Escape(biome)).Append('"');
                 sb.Append(",\"rainfall\":").Append(F(rainfall));
                 sb.Append(",\"snowfall\":").Append(F(snowfall));

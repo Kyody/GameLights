@@ -184,29 +184,40 @@ HTML_PAGE = """<!doctype html>
   <!-- TAB 2: LIGHTS & SETUP -->
   <div class="panel" id="tab-setup">
     <div class="box">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-        <strong>Govee Wi-Fi / RGBIC Lights (Easiest — no API key)</strong>
-        <button class="primary" onclick="scanGovee()">Scan for Govee Lights</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+        <strong>Govee Lights</strong>
+        <button class="primary" onclick="scanGovee()">Scan</button>
       </div>
-      <div class="hint">In the <b>Govee Home</b> app: tap your lamp → <b>Settings (gear icon)</b> → turn <b>LAN Control ON</b>. Then click Scan.</div>
+      <div class="hint">Enable <b>LAN Control</b> in the Govee Home app, then scan.</div>
       <div id="goveeScanResults" style="margin-top:10px"></div>
       <div id="goveeSavedList" style="margin-top:10px"></div>
       <div class="msg" id="goveeMsg"></div>
     </div>
 
     <div class="box">
-      <strong>Feit Electric Bulbs (Tuya Local LAN)</strong>
-      <div class="hint" style="margin-top:4px">Existing Feit bulbs are kept securely in your local user config (keys are never shown here or bundled when sharing).</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <strong>Feit Electric</strong>
+        <button class="primary" onclick="toggleFeitForm()">Add Bulb</button>
+      </div>
+      <div id="feitForm" style="display:none;margin-top:10px;gap:8px;flex-wrap:wrap">
+        <input type="text" id="feitName" placeholder="Name (e.g. Bedroom)" style="width:140px" />
+        <input type="text" id="feitIp" placeholder="IP (or Auto)" style="width:120px" />
+        <input type="text" id="feitId" placeholder="Device ID" style="width:170px" />
+        <input type="text" id="feitKey" placeholder="Local Key" style="width:170px" />
+        <input type="number" id="feitVer" value="3.3" step="0.1" style="width:68px" />
+        <button class="primary" onclick="saveFeitBulb()">Save</button>
+      </div>
       <div id="feitList" style="margin-top:8px"></div>
+      <div class="msg" id="feitMsg"></div>
     </div>
 
     <div class="box">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div>
           <strong>7 Days to Die Mod</strong>
-          <div class="hint" id="modStatusText">Checking Steam install…</div>
+          <div class="hint" id="modStatusText">Checking…</div>
         </div>
-        <button class="primary" onclick="installMod()">Install / Update Mod</button>
+        <button class="primary" id="modInstallBtn" onclick="installMod()">Install</button>
       </div>
       <div class="msg" id="modMsg"></div>
     </div>
@@ -216,34 +227,30 @@ HTML_PAGE = """<!doctype html>
   <div class="panel" id="tab-settings">
     <div class="box">
       <div class="row">
-        <div>
-          <strong>Start with Windows</strong>
-          <div class="hint">Launch quietly into the system tray when you sign in.</div>
-        </div>
+        <strong>Start with Windows</strong>
         <button id="autostartBtn" onclick="toggleAutostart()">Off</button>
       </div>
       <div class="row">
-        <div>
-          <strong>GitHub Updates Repo</strong>
-          <div class="hint">Format: <code>owner/repo</code> (checks GitHub Releases for new versions &amp; games).</div>
-        </div>
+        <strong>Updates</strong>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input type="text" id="repoInput" placeholder="owner/game-light-sync" style="width:210px" />
+          <input type="text" id="repoInput" placeholder="owner/repo" style="width:190px" />
           <button onclick="saveRepo()">Save</button>
-          <button class="primary" onclick="checkUpdates()">Check for Updates</button>
+          <button class="primary" onclick="checkUpdates()">Check</button>
         </div>
       </div>
       <div class="msg" id="updateMsg"></div>
     </div>
 
     <div class="box">
-      <strong>Game Adapters</strong>
-      <div class="hint" style="margin-bottom:8px">Toggle adapters on/off or adjust priority (higher number wins when multiple games are open). Changes apply on restart.</div>
+      <strong style="display:block;margin-bottom:8px">Game Adapters</strong>
       <div id="settingsAdapters"></div>
       <div class="msg" id="settingsMsg"></div>
     </div>
 
-    <div class="hint" id="configPathHint">Config file: -</div>
+    <div class="box">
+      <strong style="display:block;margin-bottom:8px">Event Toggles</strong>
+      <div class="grid" id="eventToggles"></div>
+    </div>
   </div>
 </div>
 
@@ -463,6 +470,43 @@ function renderAdapters(registered, statuses) {
   }
 }
 
+function toggleFeitForm() {
+  const f = document.getElementById('feitForm');
+  f.style.display = f.style.display === 'none' ? 'flex' : 'none';
+}
+
+async function saveFeitBulb() {
+  const device = {
+    name: document.getElementById('feitName').value.trim() || 'Feit Bulb',
+    ip: document.getElementById('feitIp').value.trim() || 'Auto',
+    id: document.getElementById('feitId').value.trim(),
+    local_key: document.getElementById('feitKey').value.trim(),
+    version: Number(document.getElementById('feitVer').value) || 3.3,
+    enabled: true
+  };
+  const res = await postJson('/api/setup/feit_save', { action: 'upsert', device });
+  if (res.ok) {
+    setMsg('feitMsg', `Saved ${device.name}!`);
+    document.getElementById('feitId').value = '';
+    document.getElementById('feitKey').value = '';
+    document.getElementById('feitForm').style.display = 'none';
+    poll();
+  } else {
+    setMsg('feitMsg', res.error || 'Could not save bulb.', true);
+  }
+}
+
+async function toggleFeit(name, enabled) {
+  await postJson('/api/setup/feit_save', { action: 'toggle', name, enabled });
+  poll();
+}
+
+async function removeFeit(name) {
+  await postJson('/api/setup/feit_save', { action: 'remove', name });
+  setMsg('feitMsg', `Removed ${name}.`);
+  poll();
+}
+
 function renderSetupLights(lights) {
   const gRoot = document.getElementById('goveeSavedList');
   const govee = (lights && lights.govee_lan) || [];
@@ -489,14 +533,72 @@ function renderSetupLights(lights) {
   const fRoot = document.getElementById('feitList');
   const feit = (lights && lights.feit_bulbs) || [];
   if (!feit.length) {
-    fRoot.innerHTML = '<div class="hint">No Feit bulbs configured yet. (Govee LAN is recommended for easiest setup!)</div>';
+    fRoot.innerHTML = '<div class="hint">None configured.</div>';
   } else {
     fRoot.innerHTML = '';
     for (const f of feit) {
       const row = document.createElement('div');
       row.className = 'row';
-      row.innerHTML = `<span><b>${f.name}</b> • ${f.ip || 'Auto'} (v${f.version})</span><span class="pill">${f.paired ? 'Paired' : 'Missing key'}</span>`;
+      row.innerHTML = `<span><b>${f.name}</b> • ${f.ip || 'Auto'} (v${f.version})</span>`;
+      const actions = document.createElement('div');
+      actions.style.display = 'flex'; actions.style.gap = '6px';
+      const tBtn = document.createElement('button');
+      tBtn.textContent = f.enabled ? 'Enabled' : 'Disabled';
+      tBtn.className = f.enabled ? 'primary' : '';
+      tBtn.onclick = () => toggleFeit(f.name, !f.enabled);
+      const rBtn = document.createElement('button');
+      rBtn.className = 'danger';
+      rBtn.textContent = 'Remove';
+      rBtn.onclick = () => removeFeit(f.name);
+      actions.appendChild(tBtn); actions.appendChild(rBtn);
+      row.appendChild(actions);
       fRoot.appendChild(row);
+    }
+  }
+}
+
+async function toggleEvent(id, enabled, btn) {
+  if (btn) {
+    const label = btn.dataset.label || id;
+    btn.dataset.enabled = enabled ? '1' : '0';
+    btn.textContent = (enabled ? '✓ ' : '✕ ') + label;
+    btn.className = enabled ? 'primary' : '';
+  }
+  await postJson('/api/settings/save', { event_toggle: { id, enabled } });
+}
+
+function renderEventToggles(toggles) {
+  const root = document.getElementById('eventToggles');
+  if (!root || !toggles) return;
+  const key = toggles.map(ev => ev.id).join('|');
+  if (root.dataset.key !== key) {
+    root.dataset.key = key;
+    root.innerHTML = '';
+    for (const ev of toggles) {
+      const btn = document.createElement('button');
+      btn.dataset.id = ev.id;
+      btn.dataset.label = ev.label;
+      btn.dataset.enabled = ev.enabled ? '1' : '0';
+      btn.textContent = (ev.enabled ? '✓ ' : '✕ ') + ev.label;
+      btn.className = ev.enabled ? 'primary' : '';
+      btn.style.fontSize = '12px';
+      btn.onclick = () => {
+        const next = btn.dataset.enabled !== '1';
+        toggleEvent(ev.id, next, btn);
+      };
+      root.appendChild(btn);
+    }
+    return;
+  }
+  // Update existing buttons in place so hover/clicks are never interrupted.
+  for (const ev of toggles) {
+    const btn = root.querySelector(`button[data-id="${ev.id}"]`);
+    if (!btn) continue;
+    const want = ev.enabled ? '1' : '0';
+    if (btn.dataset.enabled !== want) {
+      btn.dataset.enabled = want;
+      btn.textContent = (ev.enabled ? '✓ ' : '✕ ') + ev.label;
+      btn.className = ev.enabled ? 'primary' : '';
     }
   }
 }
@@ -536,7 +638,6 @@ async function poll() {
     lastStatus = data;
 
     document.getElementById('versionLine').textContent = `v${data.app_version || '1.0.0'}`;
-    document.getElementById('configPathHint').textContent = `Config file: ${data.config_path || '-'}`;
 
     const c = data.command;
     const alpha = Math.max(0.14, (c.brightness / 100) * 0.62);
@@ -575,8 +676,10 @@ async function poll() {
 
     const ms = data.mod_status || {};
     document.getElementById('modStatusText').textContent = ms.installed
-      ? `Installed at ${ms.mod_target_dir}`
-      : (ms.game_found ? `7D2D found at ${ms.game_dir} — mod not installed yet.` : '7 Days to Die folder not found automatically.');
+      ? 'Installed'
+      : (ms.game_found ? 'Not installed' : 'Game not found');
+    const modBtn = document.getElementById('modInstallBtn');
+    if (modBtn) modBtn.textContent = ms.installed ? 'Update' : 'Install';
 
     const sets = data.settings || {};
     if (typeof sets.autostart === 'boolean' && sets.autostart !== currentAutostart) {
@@ -592,6 +695,7 @@ async function poll() {
     renderScenarios(data.registered_adapters);
     renderSetupLights(data.lights);
     renderSettingsAdapters(data.all_adapters);
+    renderEventToggles(data.event_toggles);
 
     const g = data.game || {};
     document.getElementById('details').textContent = g.in_game

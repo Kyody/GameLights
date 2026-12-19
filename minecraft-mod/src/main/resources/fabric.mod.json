@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "gamelights_mc",
+  "version": "1.0.0",
+  "name": "Game Light Sync (Minecraft)",
+  "description": "Client-side-only mod that streams game state over local UDP to Game Light Sync. Works on vanilla servers!",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.gamelights.GameLightsClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": ">=1.20.1"
+  }
+}
