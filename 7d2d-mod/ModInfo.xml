@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<xml>
+	<Name value="LightSyncMod" />
+	<DisplayName value="7D2D Light Sync" />
+	<Description value="Streams live game state (time, blood moon, biome, weather, health, buffs, zombie aggro, death) over local UDP for smart room lighting." />
+	<Author value="LightSync" />
+	<Version value="1.0.0" />
+	<Website value="" />
+	<SkipWithAntiCheat value="true" />
+</xml>

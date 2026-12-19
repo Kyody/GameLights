@@ -1,0 +1,62 @@
+{
+  "udp_host": "127.0.0.1",
+  "udp_port": 47720,
+  "web_preview": true,
+  "web_host": "127.0.0.1",
+  "web_port": 47721,
+  "mode": "auto",
+  "tick_hz": 12,
+  "min_send_interval_ms": 380,
+  "min_color_delta": 8,
+  "smoothing_speed": 4.2,
+  "max_brightness": 100,
+  "min_brightness": 8,
+  "stale_timeout_s": 10.0,
+  "github_repo": "Kyody/GameLights",
+  "outputs": {
+    "mode": "auto",
+    "govee_lan": [],
+    "feit_bulbs": []
+  },
+  "feit_bulbs": [],
+  "adapters": {
+    "7d2d": {
+      "enabled": true,
+      "priority": 50,
+      "udp_host": "127.0.0.1",
+      "udp_port": 47720
+    }
+  },
+  "effects": {
+    "damage_flash_seconds": 0.45,
+    "low_health_threshold": 0.35,
+    "blood_moon_warning_hour": 16,
+    "blood_moon_pulse_speed": 1.6,
+    "heartbeat_speed": 2.6,
+    "lightning_chance_per_sec": 0.14
+  },
+  "palette": {
+    "menu": [90, 110, 140],
+    "death": [120, 0, 0],
+    "damage_flash": [255, 10, 10],
+    "on_fire": [255, 95, 0],
+    "blood_moon": [255, 0, 15],
+    "blood_moon_warning": [255, 65, 15],
+    "low_health": [255, 15, 25],
+    "aggro": [255, 45, 0],
+    "infected": [110, 220, 40],
+    "bleeding": [190, 10, 20],
+    "storm": [70, 115, 185],
+    "lightning": [235, 245, 255],
+    "rain": [90, 140, 200],
+    "snow": [175, 220, 255],
+    "biomes": {
+      "pine_forest": [145, 220, 130],
+      "desert": [255, 195, 105],
+      "snow": [185, 225, 255],
+      "burnt_forest": [215, 105, 55],
+      "wasteland": [155, 165, 95],
+      "unknown": [255, 220, 175]
+    }
+  }
+}
